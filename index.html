@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>O2C Context Graph & AI Agent</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.26.0/cytoscape.min.js"></script>
+
+    <style>
+        /* Base Reset & Typography */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-color: #ffffff;
+            color: #111827;
+        }
+
+        /* Top Navigation Header */
+        #top-nav {
+            height: 50px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            font-size: 14px;
+            background: #ffffff;
+        }
+
+        .nav-icon {
+            margin-right: 15px;
+            color: #6b7280;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        .nav-breadcrumb {
+            color: #9ca3af;
+        }
+
+        .nav-current {
+            font-weight: 600;
+            color: #1f2937;
+            margin-left: 5px;
+        }
+
+        /* Main Application Workspace */
+        #workspace {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 50px);
+        }
+
+        /* Interactive Graph Canvas */
+        #graph-container {
+            flex: 1;
+            position: relative;
+            background-color: #fcfcfd;
+            overflow: hidden;
+        }
+
+        #cy {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Floating Graph Overlay Controls */
+        .graph-controls {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        .btn-control {
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn-dark {
+            background: #111827;
+            color: white;
+            border-color: #111827;
+        }
+
+        /* Dynamic Node Metadata Tooltip */
+        #node-tooltip {
+            position: absolute;
+            display: none;
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            padding: 15px;
+            z-index: 20;
+            font-size: 12px;
+            width: 280px;
+            max-height: 250px;
+            overflow-y: auto;
+            pointer-events: auto;
+        }
+
+        .tt-header {
+            font-weight: 700;
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #111827;
+        }
+
+        .tt-row {
+            display: flex;
+            margin-bottom: 4px;
+            line-height: 1.4;
+        }
+
+        .tt-label {
+            color: #6b7280;
+            width: 140px;
+            flex-shrink: 0;
+        }
+
+        .tt-value {
+            color: #374151;
+            word-break: break-all;
+        }
+
+        .tt-divider {
+            height: 1px;
+            background: #f3f4f6;
+            margin: 8px 0;
+        }
+
+        .tt-footer {
+            color: #6b7280;
+            font-style: italic;
+            margin-top: 8px;
+        }
+
+        /* AI Assistant Chat Panel */
+        #chat-panel {
+            width: 350px;
+            border-left: 1px solid #e5e7eb;
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+        }
+
+        .chat-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .chat-title {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .chat-subtitle {
+            font-size: 12px;
+            color: #6b7280;
+            margin-top: 2px;
+        }
+
+        #messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Chat Message Bubbles */
+        .msg-container {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .msg-sender {
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .avatar {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: white;
+        }
+
+        .avatar-ai {
+            background: #111827;
+        }
+
+        .avatar-user {
+            background: #9ca3af;
+        }
+
+        .msg-bubble {
+            font-size: 13px;
+            line-height: 1.5;
+            color: #374151;
+        }
+
+        .user-bubble {
+            background: #1f2937;
+            color: #ffffff;
+            padding: 10px 15px;
+            border-radius: 8px;
+            align-self: flex-end;
+            max-width: 90%;
+        }
+
+        /* Chat Input Controls */
+        .chat-input-wrapper {
+            padding: 15px;
+            background: #ffffff;
+        }
+
+        .input-status {
+            font-size: 11px;
+            color: #10b981;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: #f3f4f6;
+            padding: 6px 10px;
+            border-radius: 4px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            background: #10b981;
+            border-radius: 50%;
+        }
+
+        .input-box {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        textarea {
+            width: 100%;
+            border: none;
+            padding: 12px;
+            font-family: inherit;
+            font-size: 13px;
+            resize: none;
+            outline: none;
+            background: #f9fafb;
+            min-height: 60px;
+        }
+
+        .input-footer {
+            display: flex;
+            justify-content: flex-end;
+            padding: 8px;
+            background: #f9fafb;
+            border-top: 1px solid #f3f4f6;
+        }
+
+        .send-btn {
+            background: #9ca3af;
+            color: white;
+            border: none;
+            padding: 6px 16px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .send-btn:hover {
+            background: #6b7280;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="top-nav">
+        <div class="nav-icon">◧</div>
+        <div class="nav-breadcrumb">Mapping / <span class="nav-current">Order to Cash</span></div>
+    </div>
+
+    <div id="workspace">
+        <div id="graph-container">
+            <div class="graph-controls">
+                <button class="btn-control">↙ Minimize</button>
+                <button class="btn-control btn-dark">❖ Hide Granular Overlay</button>
+            </div>
+
+            <div class="graph-controls" style="right: 15px; left: auto;">
+                <button class="btn-control" onclick="resetGraph()">⟲ Reset</button>
+            </div>
+
+            <div id="cy"></div>
+            <div id="node-tooltip"></div>
+        </div>
+
+        <div id="chat-panel">
+            <div class="chat-header">
+                <div class="chat-title">Chat with Graph</div>
+                <div class="chat-subtitle">Order to Cash</div>
+            </div>
+
+            <div id="messages">
+                <div class="msg-container">
+                    <div class="msg-sender">
+                        <div class="avatar avatar-ai">D</div>
+                        Dodge AI <span style="color:#9ca3af; font-weight:normal; font-size:11px;">Graph Agent</span>
+                    </div>
+                    <div class="msg-bubble">
+                        Hi! I can help you analyze the <b>Order to Cash</b> process.
+                    </div>
+                </div>
+            </div>
+
+            <div class="chat-input-wrapper">
+                <div class="input-status">
+                    <div class="status-dot"></div> Dodge AI is awaiting instructions
+                </div>
+                <div class="input-box">
+                    <textarea id="query" placeholder="Analyze anything..."></textarea>
+                    <div class="input-footer">
+                        <button class="send-btn" id="send-btn" onclick="sendMessage()">Send</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let cy; // Cytoscape global instance
+
+        console.log("[LOG] Initializing Frontend Application...");
+
+        /**
+         * Resets the graph viewport and clears any active highlights or tooltips.
+         */
+        function resetGraph() {
+            console.log("[LOG] Resetting graph viewport.");
+            cy.elements().removeClass('highlighted');
+            cy.elements().unselect();
+            document.getElementById('node-tooltip').style.display = 'none';
+            cy.animate({
+                fit: { padding: 50 },
+                duration: 500
+            });
+        }
+
+        // Initialize Graph Data from API
+        fetch('/api/graph')
+            .then(res => res.json())
+            .then(elements => {
+                console.log(`[LOG] Successfully fetched ${elements.length} elements. Rendering graph...`);
+
+                cy = cytoscape({
+                    container: document.getElementById('cy'),
+                    elements: elements,
+                    style: [
+                        {
+                            selector: 'node',
+                            style: {
+                                // Dynamically scale node size based on degree centrality metric
+                                'width': function (ele) {
+                                    const score = ele.data('centrality') || 0;
+                                    return 4 + (score * 200);
+                                },
+                                'height': function (ele) {
+                                    const score = ele.data('centrality') || 0;
+                                    return 4 + (score * 200);
+                                },
+                                // Apply entity-specific color coding
+                                'background-color': function (ele) {
+                                    const type = ele.data('type');
+                                    if (type === 'JournalEntry' || type === 'Customer') return '#60a5fa';
+                                    if (type === 'SalesOrder' || type === 'BillingDocument') return '#fb7185';
+                                    return '#94a3b8';
+                                },
+                                'border-width': 1,
+                                'border-color': '#ffffff',
+                                'label': ''
+                            }
+                        },
+                        {
+                            // Highlighted node styling with typography overlays
+                            selector: 'node:selected',
+                            style: {
+                                'width': 8,
+                                'height': 8,
+                                'background-color': '#2563eb',
+                                'border-width': 2,
+                                'border-color': '#000',
+                                'label': 'data(type)',
+                                'font-size': '10px',
+                                'color': '#ffffff',
+                                'text-background-color': '#374151',
+                                'text-background-opacity': 1,
+                                'text-background-padding': '3px',
+                                'text-background-shape': 'roundrectangle',
+                                'text-valign': 'center',
+                                'text-halign': 'right',
+                                'text-margin-x': 5
+                            }
+                        },
+                        {
+                            selector: 'edge',
+                            style: {
+                                'width': 1,
+                                'line-color': '#bae6fd',
+                                'curve-style': 'haystack'
+                            }
+                        },
+                        {
+                            selector: 'edge.highlighted',
+                            style: {
+                                'line-color': '#3b82f6',
+                                'width': 2,
+                                'z-index': 10
+                            }
+                        }
+                    ],
+                    layout: {
+                        name: 'cose',
+                        animate: false,
+                        nodeRepulsion: 6000,
+                        idealEdgeLength: 100
+                    }
+                });
+
+                // Node Selection & Tooltip Event Handlers
+                cy.on('tap', 'node', function (evt) {
+                    const node = evt.target;
+                    const data = node.data();
+
+                    cy.elements().removeClass('highlighted');
+                    cy.elements().unselect();
+                    node.select();
+
+                    // Emphasize first-degree connections
+                    node.connectedEdges().addClass('highlighted');
+
+                    // Calculate absolute position for floating tooltip relative to the viewport
+                    const position = node.renderedPosition();
+                    const tooltip = document.getElementById('node-tooltip');
+
+                    tooltip.style.left = (position.x + 20) + 'px';
+                    tooltip.style.top = (position.y - 20) + 'px';
+
+                    // Parse and inject structured metadata into the tooltip HTML
+                    let html = `<div class="tt-header">${data.type || 'Entity'}</div>`;
+
+                    for (const [key, value] of Object.entries(data)) {
+                        if (key !== 'id' && key !== 'type' && value !== "" && value !== null) {
+                            // Normalize camelCase/snake_case keys for UI presentation
+                            const cleanKey = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).replace(/_/g, ' ');
+
+                            // Stringify nested objects safely to prevent UI breakage
+                            const displayValue = typeof value === 'object' ? JSON.stringify(value).replace(/[{}]/g, '') : value;
+
+                            html += `<div class="tt-row"><div class="tt-label">${cleanKey}:</div><div class="tt-value">${displayValue}</div></div>`;
+                        }
+                    }
+                    html += `<div class="tt-divider"></div>`;
+                    html += `<div class="tt-footer">Connections: ${node.degree()}</div>`;
+
+                    tooltip.innerHTML = html;
+                    tooltip.style.display = 'block';
+                });
+
+                // Dismiss overlays when clicking the canvas background
+                cy.on('tap', function (evt) {
+                    if (evt.target === cy) {
+                        document.getElementById('node-tooltip').style.display = 'none';
+                        cy.elements().removeClass('highlighted');
+                    }
+                });
+            });
+
+        // Chat Interface Handlers
+        document.getElementById('query').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        /**
+         * Submits the user query to the backend LLM, updates the UI chat history,
+         * and programmatically navigates the graph based on the AI's response data.
+         */
+        async function sendMessage() {
+            const input = document.getElementById('query');
+            const text = input.value.trim();
+            if (!text) return;
+
+            console.log(`[LOG] Dispatching query to LLM pipeline: "${text}"`);
+
+            const msgs = document.getElementById('messages');
+
+            msgs.innerHTML += `
+                <div class="msg-container" style="align-items: flex-end; margin-bottom: 20px;">
+                    <div class="msg-sender" style="flex-direction: row-reverse;">
+                        <div class="avatar avatar-user">U</div>
+                        You
+                    </div>
+                    <div class="user-bubble">${text}</div>
+                </div>
+            `;
+
+            input.value = '';
+            msgs.scrollTop = msgs.scrollHeight;
+
+            // Generate unique ID for temporary loading indicator
+            const loaderId = 'loader-' + Date.now();
+            msgs.innerHTML += `
+                <div id="${loaderId}" class="msg-container">
+                    <div class="msg-sender">
+                        <div class="avatar avatar-ai">D</div>
+                        Dodge AI <span style="color:#9ca3af; font-weight:normal; font-size:11px;">Graph Agent</span>
+                    </div>
+                    <div class="msg-bubble">Answering query...</div>
+                </div>
+            `;
+            msgs.scrollTop = msgs.scrollHeight;
+
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text })
+                });
+                const data = await res.json();
+
+                // Inject LLM response into the chat stream
+                document.getElementById(loaderId).querySelector('.msg-bubble').innerHTML = data.reply;
+                msgs.scrollTop = msgs.scrollHeight;
+
+                // Programmatic Graph Navigation: Focus and highlight nodes returned by the LLM
+                if (data.highlight_nodes && data.highlight_nodes.length > 0) {
+                    let targetNode = null;
+
+                    data.highlight_nodes.forEach(nodeId => {
+                        const node = cy.getElementById(nodeId);
+                        if (node.length > 0) {
+                            if (!targetNode) targetNode = node;
+                        }
+                    });
+
+                    if (targetNode) {
+                        // Camera control: zoom to relevant entity
+                        cy.animate({
+                            center: { eles: targetNode },
+                            zoom: 2,
+                            duration: 800
+                        });
+
+                        // Trigger visual selection programmatically
+                        setTimeout(() => {
+                            targetNode.emit('tap');
+                        }, 800);
+                    }
+                }
+
+            } catch (e) {
+                console.error(`[LOG] Connection Error: ${e}`);
+                document.getElementById(loaderId).querySelector('.msg-bubble').innerHTML = "Error connecting to the backend server.";
+            }
+        }
+    </script>
+</body>
+
+</html>

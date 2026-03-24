@@ -1,0 +1,15 @@
+# Environments
+venv/
+env/
+.env
+
+# Database (Generated locally via build_db.py)
+o2c.db
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+
+# OS Files
+.DS_Store
